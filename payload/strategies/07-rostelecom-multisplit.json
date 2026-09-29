@@ -1,0 +1,56 @@
+{
+  "id": "rostelecom-multisplit",
+  "name": "Ростелеком FIX (multisplit)",
+  "args": [
+    "--wf-tcp=80,443,2053,2083,2087,2096,8443",
+    "--wf-udp=443,19294-19344,50000-50100",
+
+    "--filter-udp=443",
+    "--hostlist={LISTS}list-google.txt",
+    "--hostlist={LISTS}list-discord.txt",
+    "--dpi-desync=fake",
+    "--dpi-desync-repeats=16",
+    "--dpi-desync-fake-quic={BIN}quic_initial_www_google_com.bin",
+    "--new",
+
+    "--filter-udp=19294-19344,50000-50100",
+    "--filter-l7=discord,stun",
+    "--dpi-desync=fake",
+    "--dpi-desync-repeats=6",
+    "--dpi-desync-fake-discord={BIN}ACTIVE_DISCORD_UDP.bin",
+    "--dpi-desync-fake-stun={BIN}ACTIVE_DISCORD_UDP.bin",
+    "--new",
+
+    "--filter-tcp=2053,2083,2087,2096,8443",
+    "--hostlist-domains=discord.media",
+    "--dpi-desync=fake,multisplit",
+    "--dpi-desync-split-pos=2,sniext+1",
+    "--dpi-desync-split-seqovl=679",
+    "--dpi-desync-split-seqovl-pattern={BIN}tls_clienthello_www_google_com.bin",
+    "--new",
+
+    "--filter-tcp=443",
+    "--hostlist={LISTS}list-google.txt",
+    "--dpi-desync=fake,multisplit",
+    "--dpi-desync-split-seqovl=654",
+    "--dpi-desync-split-pos=1",
+    "--dpi-desync-fooling=badseq,badsum",
+    "--dpi-desync-repeats=8",
+    "--dpi-desync-split-seqovl-pattern={BIN}stun2.bin",
+    "--dpi-desync-fake-tls={BIN}stun2.bin",
+    "--dpi-desync-badseq-increment=0",
+    "--new",
+
+    "--filter-tcp=80,443",
+    "--hostlist={LISTS}list-discord.txt",
+    "--dpi-desync=fake,multisplit",
+    "--dpi-desync-split-seqovl=654",
+    "--dpi-desync-split-pos=1",
+    "--dpi-desync-fooling=badseq,badsum",
+    "--dpi-desync-repeats=8",
+    "--dpi-desync-split-seqovl-pattern={BIN}stun2.bin",
+    "--dpi-desync-fake-tls={BIN}stun2.bin",
+    "--dpi-desync-fake-http={BIN}tls_clienthello_max_ru.bin",
+    "--dpi-desync-badseq-increment=0"
+  ]
+}
