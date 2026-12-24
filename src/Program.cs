@@ -29,7 +29,7 @@ internal static class Program
             return;
         }
 
-        RuntimePaths.EnsureRuntimeLayout(out var binDir, out var listsDir, out var strategiesDir, out var logDir);
+        RuntimePaths.EnsureRuntimeLayout(out var binDir, out var listsDir, out var strategiesDir, out var luaDir, out var utilsDir, out var logDir);
         var configPath = Path.Combine(RuntimePaths.GetRuntimeRoot(), "config.json");
 
         // Миграция старого конфига из папки exe (если был)
@@ -37,10 +37,10 @@ internal static class Program
         if (!File.Exists(configPath) && File.Exists(oldConfig))
             File.Copy(oldConfig, configPath, overwrite: false);
 
-        if (!File.Exists(Path.Combine(binDir, "winws.exe")))
+        if (!File.Exists(Path.Combine(binDir, "winws2.exe")))
         {
             MessageBox.Show(
-                "Не найден winws.exe в runtime.\nЗапустите build.bat и убедитесь, что рядом с DpiTray.exe есть папка bin.",
+                "Не найден winws2.exe в runtime.\nЗапустите build.bat и убедитесь, что рядом с DpiTray.exe есть папки bin и lua.",
                 "DpiTray", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
@@ -51,7 +51,7 @@ internal static class Program
             MessageBox.Show(windivertWarn, "DpiTray", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
         var config = AppConfig.Load(configPath);
-        Application.Run(new TrayApp(binDir, listsDir, strategiesDir, configPath, logDir, config));
+        Application.Run(new TrayApp(binDir, listsDir, strategiesDir, luaDir, utilsDir, configPath, logDir, config));
     }
 
     private static bool IsAdministrator()

@@ -7,13 +7,15 @@ namespace DpiTray;
 internal sealed class WinwsRunner
 {
     private readonly string _binDir;
+    private readonly string _luaDir;
     private readonly string _logDir;
     private Process? _process;
     private string? _lastLogPath;
 
-    public WinwsRunner(string binDir, string logDir)
+    public WinwsRunner(string binDir, string luaDir, string logDir)
     {
         _binDir = binDir;
+        _luaDir = luaDir;
         _logDir = logDir;
     }
 
@@ -25,7 +27,8 @@ internal sealed class WinwsRunner
         {
             if (_process != null && !_process.HasExited)
                 return true;
-            return Process.GetProcessesByName("winws").Length > 0;
+            return Process.GetProcessesByName("winws2").Length > 0
+                   || Process.GetProcessesByName("winws").Length > 0;
         }
     }
 
@@ -33,26 +36,28 @@ internal sealed class WinwsRunner
     {
         Stop();
 
-        var exe = Path.GetFullPath(Path.Combine(_binDir, "winws.exe"));
+        var exe = Path.GetFullPath(Path.Combine(_binDir, "winws2.exe"));
         var cygwin = Path.GetFullPath(Path.Combine(_binDir, "cygwin1.dll"));
         var windivertDll = Path.GetFullPath(Path.Combine(_binDir, "WinDivert.dll"));
         var windivertSys = Path.GetFullPath(Path.Combine(_binDir, "WinDivert64.sys"));
 
-        EnsureFile(exe, "winws.exe");
+        EnsureFile(exe, "winws2.exe");
         EnsureFile(cygwin, "cygwin1.dll");
         EnsureFile(windivertDll, "WinDivert.dll");
         EnsureFile(windivertSys, "WinDivert64.sys");
+        EnsureFile(Path.Combine(_luaDir, "blobs.lua"), "blobs.lua");
+        EnsureFile(Path.Combine(_luaDir, "zapret-lib.lua"), "zapret-lib.lua");
+        EnsureFile(Path.Combine(_luaDir, "zapret-antidpi.lua"), "zapret-antidpi.lua");
 
-        if (ContainsNonAscii(_binDir) || ContainsNonAscii(listsDir))
+        if (ContainsNonAscii(_binDir) || ContainsNonAscii(listsDir) || ContainsNonAscii(_luaDir))
             throw new InvalidOperationException(
                 "Путь runtime содержит не-ASCII символы:\n" + _binDir +
                 "\n\nDpiTray должен работать из C:\\ProgramData\\DpiTray");
 
         Directory.CreateDirectory(_logDir);
         _lastLogPath = Path.Combine(_logDir, "winws-last.log");
-        var argsList = strategy.ExpandArgs(_binDir, listsDir).ToList();
+        var argsList = strategy.ExpandArgs(_binDir, listsDir, _luaDir).ToList();
 
-        // Проверяем все файлы из аргументов (--hostlist=..., --dpi-desync-*=...)
         foreach (var missing in FindMissingArgFiles(argsList))
             throw new FileNotFoundException(
                 "Не найден файл, нужный стратегии \"" + strategy.Id + "\":\n" + missing,
@@ -87,19 +92,19 @@ internal sealed class WinwsRunner
         catch (Exception ex)
         {
             throw new InvalidOperationException(
-                "Не удалось запустить winws.exe:\n" + exe + "\n\n" + ex.Message, ex);
+                "Не удалось запустить winws2.exe:\n" + exe + "\n\n" + ex.Message, ex);
         }
 
         if (_process == null)
-            throw new InvalidOperationException("Не удалось запустить winws.exe:\n" + exe);
+            throw new InvalidOperationException("Не удалось запустить winws2.exe:\n" + exe);
 
-        Thread.Sleep(1000);
-        if (_process.HasExited || Process.GetProcessesByName("winws").Length == 0)
+        Thread.Sleep(1200);
+        if (_process.HasExited || Process.GetProcessesByName("winws2").Length == 0)
         {
             var code = _process.HasExited ? _process.ExitCode.ToString() : "?";
             File.AppendAllText(_lastLogPath, "FAILED exit=" + code + Environment.NewLine, Encoding.UTF8);
             throw new InvalidOperationException(
-                "winws сразу завершился (код " + code + ").\n" +
+                "winws2 сразу завершился (код " + code + ").\n" +
                 "Попробуйте другую стратегию.\nЛог: " + _lastLogPath);
         }
 
@@ -123,15 +128,18 @@ internal sealed class WinwsRunner
             _process = null;
         }
 
-        foreach (var p in Process.GetProcessesByName("winws"))
+        foreach (var name in new[] { "winws2", "winws" })
         {
-            try
+            foreach (var p in Process.GetProcessesByName(name))
             {
-                p.Kill(entireProcessTree: true);
-                p.WaitForExit(3000);
+                try
+                {
+                    p.Kill(entireProcessTree: true);
+                    p.WaitForExit(3000);
+                }
+                catch { }
+                finally { p.Dispose(); }
             }
-            catch { }
-            finally { p.Dispose(); }
         }
     }
 
@@ -153,32 +161,26 @@ internal sealed class WinwsRunner
 
             var key = arg[..idx];
             var val = arg[(idx + 1)..].Trim('"');
+            if (val.StartsWith('@'))
+                val = val[1..].Trim('"');
 
-            // Только аргументы, которые реально указывают на файлы
             if (!key.Contains("hostlist", StringComparison.OrdinalIgnoreCase)
                 && !key.Contains("ipset", StringComparison.OrdinalIgnoreCase)
+                && !key.Contains("lua-init", StringComparison.OrdinalIgnoreCase)
                 && !key.Contains("fake-", StringComparison.OrdinalIgnoreCase)
-                && !key.Contains("pattern", StringComparison.OrdinalIgnoreCase)
-                && !key.EndsWith("-file", StringComparison.OrdinalIgnoreCase)
-                && !key.Contains("quic", StringComparison.OrdinalIgnoreCase)
-                && !key.Contains("tls", StringComparison.OrdinalIgnoreCase)
-                && !key.Contains("discord", StringComparison.OrdinalIgnoreCase)
-                && !key.Contains("stun", StringComparison.OrdinalIgnoreCase)
-                && !key.Contains("split-seqovl-pattern", StringComparison.OrdinalIgnoreCase))
+                && !key.Contains("pattern", StringComparison.OrdinalIgnoreCase))
             {
-                // hostlist without domain list keyword handled above via hostlist
-                if (!Regex.IsMatch(key, "hostlist|ipset|fake|pattern|quic|tls|discord|stun", RegexOptions.IgnoreCase))
-                    continue;
+                continue;
             }
 
-            // значения-доменов/чисел пропускаем
             if (!val.Contains('/') && !val.Contains('\\') && !val.Contains('.'))
                 continue;
             if (val.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
                 continue;
             if (!val.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
                 && !val.EndsWith(".bin", StringComparison.OrdinalIgnoreCase)
-                && !val.EndsWith(".list", StringComparison.OrdinalIgnoreCase))
+                && !val.EndsWith(".list", StringComparison.OrdinalIgnoreCase)
+                && !val.EndsWith(".lua", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var normalized = val.Replace('/', Path.DirectorySeparatorChar);

@@ -3,7 +3,7 @@ namespace DpiTray;
 internal static class RuntimePaths
 {
     /// <summary>
-    /// winws (cygwin) часто ломается на путях с кириллицей.
+    /// winws2 (cygwin) часто ломается на путях с кириллицей.
     /// Рабочий runtime всегда держим в ASCII-пути ProgramData.
     /// </summary>
     public static string GetRuntimeRoot()
@@ -18,7 +18,13 @@ internal static class RuntimePaths
         return AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     }
 
-    public static void EnsureRuntimeLayout(out string binDir, out string listsDir, out string strategiesDir, out string logDir)
+    public static void EnsureRuntimeLayout(
+        out string binDir,
+        out string listsDir,
+        out string strategiesDir,
+        out string luaDir,
+        out string utilsDir,
+        out string logDir)
     {
         var appDir = GetAppDirectory();
         var runtimeRoot = GetRuntimeRoot();
@@ -26,26 +32,28 @@ internal static class RuntimePaths
         binDir = Path.Combine(runtimeRoot, "bin");
         listsDir = Path.Combine(runtimeRoot, "lists");
         strategiesDir = Path.Combine(runtimeRoot, "strategies");
+        luaDir = Path.Combine(runtimeRoot, "lua");
+        utilsDir = Path.Combine(runtimeRoot, "utils");
         logDir = Path.Combine(runtimeRoot, "logs");
 
         Directory.CreateDirectory(binDir);
         Directory.CreateDirectory(listsDir);
         Directory.CreateDirectory(strategiesDir);
+        Directory.CreateDirectory(luaDir);
+        Directory.CreateDirectory(utilsDir);
         Directory.CreateDirectory(logDir);
 
         MirrorDirectory(Path.Combine(appDir, "bin"), binDir);
         MirrorDirectory(Path.Combine(appDir, "lists"), listsDir);
         MirrorDirectory(Path.Combine(appDir, "strategies"), strategiesDir);
+        MirrorDirectory(Path.Combine(appDir, "lua"), luaDir);
+        MirrorDirectory(Path.Combine(appDir, "utils"), utilsDir);
 
-        // На всякий случай: если рядом с exe пусто, но payload уже был в ProgramData — ок.
-        if (!File.Exists(Path.Combine(binDir, "winws.exe")))
+        if (!File.Exists(Path.Combine(binDir, "winws2.exe")))
         {
-            // fallback: старый layout рядом с exe
             var localBin = Path.Combine(appDir, "bin");
-            if (File.Exists(Path.Combine(localBin, "winws.exe")))
-            {
+            if (File.Exists(Path.Combine(localBin, "winws2.exe")))
                 MirrorDirectory(localBin, binDir);
-            }
         }
     }
 
@@ -71,7 +79,6 @@ internal static class RuntimePaths
                 }
                 catch (IOException)
                 {
-                    // Файл занят (часто WinDivert64.sys) — оставляем уже лежащую копию
                     if (!File.Exists(target))
                         throw;
                 }
