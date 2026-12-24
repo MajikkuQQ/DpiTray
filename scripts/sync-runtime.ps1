@@ -2,9 +2,13 @@ $ErrorActionPreference = "Continue"
 
 $root = Split-Path -Parent $PSScriptRoot
 $payloadBin = Join-Path $root "payload\bin"
+$payloadLua = Join-Path $root "payload\lua"
+$payloadUtils = Join-Path $root "payload\utils"
 $distBin = Join-Path $root "dist\bin"
+$distLua = Join-Path $root "dist\lua"
 $distLists = Join-Path $root "dist\lists"
 $distStrategies = Join-Path $root "dist\strategies"
+$distUtils = Join-Path $root "dist\utils"
 $rt = "C:\ProgramData\DpiTray"
 $errLog = Join-Path $rt "logs\sync-last-error.txt"
 New-Item -ItemType Directory -Force -Path (Join-Path $rt "logs") | Out-Null
@@ -28,7 +32,6 @@ function Copy-SafeFile {
     New-Item -ItemType Directory -Force -Path $destDir | Out-Null
   }
 
-  # Skip overwrite if identical
   if (Test-Path $Destination) {
     $s = Get-Item $Source
     $d = Get-Item $Destination
@@ -44,7 +47,6 @@ function Copy-SafeFile {
     }
     catch {
       if ($i -eq $Retries) {
-        # Locked driver file: keep existing destination if present
         if (Test-Path $Destination) {
           Write-Host ("  [warn] locked, keep existing: " + (Split-Path -Leaf $Destination))
           return $true
@@ -69,26 +71,36 @@ function Sync-Dir {
 
 Write-Host "[INFO] Sync runtime -> dist + ProgramData"
 
-New-Item -ItemType Directory -Force -Path $distBin, $distLists, $distStrategies | Out-Null
-New-Item -ItemType Directory -Force -Path "$rt\bin", "$rt\lists", "$rt\strategies", "$rt\logs" | Out-Null
+New-Item -ItemType Directory -Force -Path $distBin, $distLua, $distLists, $distStrategies, $distUtils | Out-Null
+New-Item -ItemType Directory -Force -Path "$rt\bin", "$rt\lua", "$rt\lists", "$rt\strategies", "$rt\utils", "$rt\logs" | Out-Null
 
 Sync-Dir $payloadBin $distBin
+Sync-Dir $payloadLua $distLua
 Sync-Dir (Join-Path $root "payload\lists") $distLists
+if (Test-Path $distStrategies) { Get-ChildItem $distStrategies -Filter *.json | Remove-Item -Force }
 Sync-Dir (Join-Path $root "payload\strategies") $distStrategies
+Sync-Dir $payloadUtils $distUtils
 
-# ProgramData is the live ASCII runtime used by DpiTray
 Sync-Dir $payloadBin "$rt\bin"
 Sync-Dir $distBin "$rt\bin"
+Sync-Dir $payloadLua "$rt\lua"
+Sync-Dir $distLua "$rt\lua"
 Sync-Dir (Join-Path $root "payload\lists") "$rt\lists"
+if (Test-Path "$rt\strategies") { Get-ChildItem "$rt\strategies" -Filter *.json | Remove-Item -Force }
 Sync-Dir (Join-Path $root "payload\strategies") "$rt\strategies"
+Sync-Dir $payloadUtils "$rt\utils"
 
-$required = @("winws.exe", "cygwin1.dll", "WinDivert.dll", "WinDivert64.sys")
+$required = @("winws2.exe", "cygwin1.dll", "WinDivert.dll", "WinDivert64.sys")
 $missing = @()
 foreach ($name in $required) {
   $pRt = Join-Path "$rt\bin" $name
   $pDist = Join-Path $distBin $name
   if (-not (Test-Path $pRt) -or (Get-Item $pRt).Length -le 0) { $missing += "ProgramData\$name" }
   if (-not (Test-Path $pDist) -or (Get-Item $pDist).Length -le 0) { $missing += "dist\bin\$name" }
+}
+foreach ($name in @("blobs.lua", "zapret-lib.lua", "zapret-antidpi.lua")) {
+  if (-not (Test-Path (Join-Path "$rt\lua" $name))) { $missing += "ProgramData\lua\$name" }
+  if (-not (Test-Path (Join-Path $distLua $name))) { $missing += "dist\lua\$name" }
 }
 
 if ($missing.Count -gt 0) {

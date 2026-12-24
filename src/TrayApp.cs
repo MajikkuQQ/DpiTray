@@ -6,8 +6,10 @@ internal sealed class TrayApp : ApplicationContext
 {
     private readonly string _binDir;
     private readonly string _listsDir;
+    private readonly string _utilsDir;
     private readonly string _configPath;
     private readonly string _logDir;
+    private StrategyTestForm? _testForm;
     private readonly AppConfig _config;
     private readonly WinwsRunner _runner;
     private readonly NotifyIcon _tray;
@@ -21,16 +23,19 @@ internal sealed class TrayApp : ApplicationContext
         string binDir,
         string listsDir,
         string strategiesDir,
+        string luaDir,
+        string utilsDir,
         string configPath,
         string logDir,
         AppConfig config)
     {
         _binDir = binDir;
         _listsDir = listsDir;
+        _utilsDir = utilsDir;
         _configPath = configPath;
         _logDir = logDir;
         _config = config;
-        _runner = new WinwsRunner(binDir, logDir);
+        _runner = new WinwsRunner(binDir, luaDir, logDir);
         _strategies = StrategyDefinition.LoadAll(strategiesDir);
 
         if (_strategies.Count == 0)
@@ -41,12 +46,13 @@ internal sealed class TrayApp : ApplicationContext
 
         var legacy = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "general", "general-alt", "simple-https", "simple-fake-alt",
-            "fake-tls-auto", "discord-alt"
+            "recommended", "youtube", "discord", "extended",
+            "rostelecom", "rostelecom-alt", "rostelecom-multisplit",
+            "general-alt", "simple-https", "discord-alt"
         };
         if (legacy.Contains(_config.SelectedStrategy))
         {
-            _config.SelectedStrategy = "recommended";
+            _config.SelectedStrategy = "general";
             _config.Save(_configPath);
         }
 
@@ -140,6 +146,8 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(startItem);
         menu.Items.Add(stopItem);
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Тест стратегий...", null, (_, _) => OpenStrategyTest()));
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(autoItem);
         menu.Items.Add(new ToolStripSeparator());
 
@@ -183,7 +191,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(tgItem);
 
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Открыть лог winws", null, (_, _) =>
+        menu.Items.Add(new ToolStripMenuItem("Открыть лог winws2", null, (_, _) =>
         {
             var path = _runner.LastLogPath ?? Path.Combine(_logDir, "winws-last.log");
             if (File.Exists(path))
@@ -193,6 +201,30 @@ internal sealed class TrayApp : ApplicationContext
         }));
         menu.Items.Add(new ToolStripMenuItem("Выход", null, (_, _) => ExitApp()));
         return menu;
+    }
+
+    private void OpenStrategyTest()
+    {
+        if (_testForm != null && !_testForm.IsDisposed)
+        {
+            _testForm.BringToFront();
+            _testForm.Activate();
+            return;
+        }
+
+        var targetsPath = Path.Combine(_utilsDir, "targets.txt");
+        _testForm = new StrategyTestForm(
+            _runner,
+            _strategies,
+            _listsDir,
+            targetsPath,
+            _logDir,
+            id =>
+            {
+                SelectStrategy(id);
+            });
+        _testForm.FormClosed += (_, _) => _testForm = null;
+        _testForm.Show();
     }
 
     private void EnsureTgProxyPresent()

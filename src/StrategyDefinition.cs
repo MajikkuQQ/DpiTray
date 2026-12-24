@@ -37,20 +37,23 @@ internal sealed class StrategyDefinition
         return list;
     }
 
-    public IEnumerable<string> ExpandArgs(string binDir, string listsDir)
+    public IEnumerable<string> ExpandArgs(string binDir, string listsDir, string luaDir)
     {
         var bin = EnsureTrailingSep(binDir);
         var lists = EnsureTrailingSep(listsDir);
+        var lua = EnsureTrailingSep(luaDir);
 
         // winws/cygwin стабильнее на forward-slash путях
         bin = bin.Replace('\\', '/');
         lists = lists.Replace('\\', '/');
+        lua = lua.Replace('\\', '/');
 
         foreach (var a in Args)
         {
             yield return a
                 .Replace("{BIN}", bin, StringComparison.OrdinalIgnoreCase)
-                .Replace("{LISTS}", lists, StringComparison.OrdinalIgnoreCase);
+                .Replace("{LISTS}", lists, StringComparison.OrdinalIgnoreCase)
+                .Replace("{LUA}", lua, StringComparison.OrdinalIgnoreCase);
         }
     }
 

@@ -1,3 +1,4 @@
-﻿Official source: https://github.com/Flowseal/tg-ws-proxy/releases/tag/v1.9.1
+﻿Official source: https://github.com/Flowseal/tg-ws-proxy/releases/tag/v1.12.0
 File: TgWsProxy_windows.exe
-SHA256: 2823fcda2cdd209eb595cba75587c0fdbe40d6d863eed482794af1cca0c1b6fc
+SHA256: 859575ced24c65fadfa189bef8c75611f3f0a149633e553320434625fa84d67a
+Downloaded: 2026-12-24T14:04:27.9201580+03:00

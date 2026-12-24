@@ -6,7 +6,7 @@ namespace DpiTray;
 internal sealed class AppConfig
 {
     [JsonPropertyName("selectedStrategy")]
-    public string SelectedStrategy { get; set; } = "discord";
+    public string SelectedStrategy { get; set; } = "general";
 
     [JsonPropertyName("autoStart")]
     public bool AutoStart { get; set; }

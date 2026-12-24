@@ -6,5 +6,7 @@ dist/
 *.suo
 payload/bin/*
 !payload/bin/.gitkeep
+payload/lua/*
+!payload/lua/.gitkeep
 payload/tgproxy/*.exe
 !payload/tgproxy/SOURCE.txt

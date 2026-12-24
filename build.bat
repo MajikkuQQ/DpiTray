@@ -33,7 +33,7 @@ echo [INFO] dotnet:
 dotnet --version
 echo.
 
-echo [INFO] Останавливаю DpiTray/winws/WinDivert перед копированием...
+echo [INFO] Останавливаю DpiTray/winws2/WinDivert перед копированием...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\stop-runtime.ps1"
 if errorlevel 1 (
   echo [WARN] stop-runtime вернул ошибку — продолжаю
